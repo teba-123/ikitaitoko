@@ -97,7 +97,7 @@ const API='https://script.google.com/macros/s/AKfycbw14OUcDxhKkHM4CFA6cpPHhpvthd
 const hk=location.hash.match(/k=(\w+)/);if(hk){localStorage.k=hk[1];history.replaceState(null,'',location.pathname)}
 if(!localStorage.k)localStorage.k=prompt('合言葉を入れてください')||'';
 const run=(fn,...args)=>fetch(API,{method:'POST',body:JSON.stringify({key:localStorage.k,fn,args})}).then(r=>r.json()).then(r=>{if(r.error){if(/合言葉/.test(r.error))delete localStorage.k;throw new Error(r.error)}return r.ok});
-const img=(id,w=600)=>id?'https://drive.google.com/thumbnail?id='+encodeURIComponent(id)+'&sz=w'+w:'';
+const img=(id,w=600)=>id?'https://drive.google.com/thumbnail?id='+encodeURIComponent(id).replace(/['()]/g,escape)+'&sz=w'+w:'';
 const gmap=p=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(p.name+' '+(p.address||p.area));
 let all=[],status='todo',genre='',base=null,editing='';
 
@@ -108,12 +108,12 @@ const dot=(c,s)=>({path:google.maps.SymbolPath.CIRCLE,scale:s,fillColor:c,fillOp
 window.initMap=()=>{map=new google.maps.Map($('map'),{center:{lat:35.17,lng:136.9},zoom:11,mapTypeControl:false,streetViewControl:false,fullscreenControl:false,clickableIcons:false,gestureHandling:'greedy',zoomControl:false,colorScheme:'DARK'});info=new google.maps.InfoWindow();render()};
 
 const km=p=>{if(!base||!p.lat)return null;const r=Math.PI/180,a=Math.sin((p.lat-base.lat)*r/2)**2+Math.cos(base.lat*r)*Math.cos(p.lat*r)*Math.sin((p.lng-base.lng)*r/2)**2;return 12742*Math.asin(Math.sqrt(a))};
-const shown=()=>all.filter(p=>(status==='all'||(status==='done')===!!p.done)&&(!genre||p.genre===genre));
+const shown=()=>all.filter(p=>(status==='all'||(status==='done')===!!p.done)&&(!genre||(p.genre||'その他')===genre));
 
 function render(){
   // ジャンルのストーリー
-  const gs=[...new Set(all.map(p=>p.genre||'その他'))];
-  $('stories').innerHTML=[['','すべて',all.find(p=>p.photo)],...gs.map(g=>[g,g,all.find(p=>p.genre===g&&p.photo)])].map(([v,l,p])=>
+  const gs=[...new Set(all.map(p=>p.genre||'その他'))];if(!gs.includes(genre))genre='';
+  $('stories').innerHTML=[['','すべて',all.find(p=>p.photo)],...gs.map(g=>[g,g,all.find(p=>(p.genre||'その他')===g&&p.photo)])].map(([v,l,p])=>
     `<button class="st ${genre===v?'on':''}" data-g="${esc(v)}"><i><b style="${p?`background-image:url('${img(p.photo,120)}')`:''}">${p?'':esc(l[0])}</b></i><span>${esc(l)}</span></button>`).join('');
   const rows=shown();
   // 地図
@@ -167,7 +167,7 @@ $('list').addEventListener('click',e=>{
   if(a==='edit'){editing=id;render()}
   if(a==='cancel'){editing='';render()}
   if(a==='save'){const patch={};box.querySelectorAll('[data-k]').forEach(i=>{if(i.value!==String(p[i.dataset.k]??''))patch[i.dataset.k]=i.value});editing='';save(id,patch)}
-  if(a==='del'&&confirm(`「${p.name}」を削除しますか？`)){editing='';run('remove',id).then(show)}
+  if(a==='del'&&confirm(`「${p.name}」を削除しますか？`)){editing='';run('remove',id).then(show).catch(e=>alert(e.message))}
 });
 
 $('stories').addEventListener('click',e=>{const b=e.target.closest('.st');if(b){genre=b.dataset.g;render()}});
@@ -185,7 +185,7 @@ $('go').addEventListener('click',()=>{const q=$('addr').value.trim();if(!q)retur
 $('here').addEventListener('click',()=>navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>setBase({lat:p.coords.latitude,lng:p.coords.longitude}),()=>alert('現在地を取得できませんでした。住所で探してください')):alert('この画面では現在地が使えません'));
 
 // 画像は縮めてbase64にして送る
-const shrink=f=>new Promise(ok=>{const i=new Image();i.onload=()=>{const s=Math.min(1,1280/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*s;c.height=i.height*s;c.getContext('2d').drawImage(i,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',.85).split(',')[1])};i.src=URL.createObjectURL(f)});
+const shrink=f=>new Promise((ok,ng)=>{const i=new Image();i.onerror=()=>{URL.revokeObjectURL(i.src);ng(new Error('この画像は読めません(JPEG/PNGで試してください)'))};i.onload=()=>{URL.revokeObjectURL(i.src);const s=Math.min(1,1280/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*s;c.height=i.height*s;c.getContext('2d').drawImage(i,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',.85).split(',')[1])};i.src=URL.createObjectURL(f)});
 $('send').addEventListener('click',async()=>{
   const t=$('t').value.trim(),f=$('f').files[0];if(!t&&!f){$('msg').textContent='リンク・本文かスクショを入れてください';return}
   $('send').disabled=true;$('msg').textContent='調べています…（10秒くらい）';
