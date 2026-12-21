@@ -122,7 +122,9 @@ const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=
 const API='https://script.google.com/macros/s/AKfycbw14OUcDxhKkHM4CFA6cpPHhpvthd-T5YqhihD0J2nYDA6CklywOc7ttyzTL_UMafH9/exec';
 const hk=location.hash.match(/k=(\w+)/);if(hk){localStorage.k=hk[1];history.replaceState(null,'',location.pathname)}
 if(!localStorage.k)localStorage.k=prompt('合言葉を入れてください')||'';
-const run=(fn,...args)=>fetch(API,{method:'POST',body:JSON.stringify({key:localStorage.k,fn,args})}).then(r=>r.json()).then(r=>{if(r.error){if(/合言葉/.test(r.error))delete localStorage.k;throw new Error(r.error)}return r.ok});
+const call=(fn,args)=>fetch(API,{method:'POST',body:JSON.stringify({key:localStorage.k,fn,args})}).then(r=>r.json());
+// 通信が切れたら1回だけ送り直す(追加は二重になりうるので送り直さない)
+const run=(fn,...args)=>call(fn,args).catch(e=>fn==='addFromApp'?Promise.reject(e):new Promise(ok=>setTimeout(ok,1500)).then(()=>call(fn,args))).catch(()=>{throw new Error('通信がうまくいきませんでした。電波のいい所でもう一度試してね')}).then(r=>{if(r.error){if(/合言葉/.test(r.error))delete localStorage.k;throw new Error(r.error)}return r.ok});
 const img=(id,w=600)=>id?'https://drive.google.com/thumbnail?id='+encodeURIComponent(id).replace(/['()]/g,escape)+'&sz=w'+w:'';
 const gmap=p=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(p.name+' '+(p.address||p.area));
 let all=[],status='todo',genre='',base=null,editing='',trips=[],trip='',pick=null,q='',fresh=new Set();
@@ -213,6 +215,10 @@ function card(p){
 const show=l=>{all=l;localStorage.list=JSON.stringify(l);render()};
 const showAll=r=>{trips=r.groups;localStorage.trips=JSON.stringify(trips);show(r.list)};
 const err=e=>say('エラー: '+e.message);
+// 先に画面を変えて保存は裏で。失敗したら元に戻す
+const opt=(change,req)=>{const back=[all,trips];all=structuredClone(all);trips=structuredClone(trips);change();render();
+  return req.then(r=>Array.isArray(r)?show(r):showAll(r)).catch(e=>{[all,trips]=back;render();say('保存できなかったので元に戻しました: '+e.message)})};
+const setG=(ids,n,on,to)=>all.forEach(p=>{if(!ids||ids.includes(p.id)){const g=tg(p).filter(x=>x!==n);p.groups=(on?g.concat(to||n):g).join('|')}});
 
 // 選択 → チェック → グループに追加など
 const act=h=>{$('act').innerHTML=h;$('act').classList.toggle('on',!!pick)};
@@ -230,9 +236,9 @@ $('act').addEventListener('click',e=>{
   if(x==='add')return act(`<b>どのグループに入れる？</b>${trips.map(t=>`<button data-n="${esc(t.name)}"><span style="color:${tc(t.name)}">●</span> ${esc(t.name)}</button>`).join('')}<button class="p" data-x="new">＋新しく作る</button><button data-x="back">戻る</button>`);
   if(x==='back')return actBar();
   if(x==='new')return sheet('新しい旅行',{fields:[{ph:'名前(例: 京都旅行)'},{type:'date'}],ok:'作って追加'}).then(v=>{const name=v&&v[0].replace(/\|/g,'').trim();if(!name)return;
-    return run('saveGroup','',name,v[1]).then(()=>run('setGroup',ids,name,true)).then(r=>{showAll(r);endPick();say(`「${name}」に${ids.length}件入れました`)})}).catch(err);
-  if(n!=null)return run('setGroup',ids,n,true).then(r=>{showAll(r);endPick()}).catch(err);
-  if(x==='out')return run('setGroup',ids,trip,false).then(r=>{showAll(r);endPick()}).catch(err);
+    opt(()=>{trips.push({name,date:v[1]||''});setG(ids,name,true)},run('saveGroup','',name,v[1],ids));endPick();say(`「${name}」に${ids.length}件入れました`)});
+  if(n!=null){opt(()=>setG(ids,n,true),run('setGroup',ids,n,true));return endPick()}
+  if(x==='out'){opt(()=>setG(ids,trip,false),run('setGroup',ids,trip,false));return endPick()}
   if(x==='route'){ // 現在地から近い順に並べてGoogleマップのナビへ(リンクは10か所まで)
     const ps=all.filter(p=>pick.has(p.id)&&p.lat);if(!ps.length)return say('地図の位置がある場所を選んでね');if(ps.length>10)return say('10か所までにしてね');
     const go=c=>{const o=[];while(ps.length){ps.sort((a,b)=>dist(c,a)-dist(c,b));o.push(c=ps.shift())}
@@ -243,10 +249,10 @@ $('act').addEventListener('click',e=>{
 $('trips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.e){const t=trips.find(t=>t.name===trip);
     sheet('旅行を編集',{text:'名前を空にして「保存」すると、この旅行を削除します(場所は消えません)',fields:[{v:t.name,ph:'名前'},{type:'date',v:t.date}],ok:'保存'}).then(v=>{if(!v)return;const name=v[0].replace(/\|/g,'').trim();
-      if(!name)return sheet(`「${t.name}」を削除する？`,{text:'場所は消えません',ok:'削除',danger:true}).then(y=>y&&run('delGroup',t.name).then(showAll));
-      trip=name;return run('saveGroup',t.name,name,v[1]).then(showAll)}).catch(err);return}
+      if(!name)return sheet(`「${t.name}」を削除する？`,{text:'場所は消えません',ok:'削除',danger:true}).then(y=>y&&opt(()=>{trips=trips.filter(x=>x.name!==t.name);trip='';setG(null,t.name,false)},run('delGroup',t.name)));
+      trip=name;opt(()=>{Object.assign(trips.find(x=>x.name===t.name),{name,date:v[1]||''});setG(all.filter(p=>tg(p).includes(t.name)).map(p=>p.id),t.name,true,name)},run('saveGroup',t.name,name,v[1]))});return}
   trip=b.dataset.n;render()});
-const save=(id,patch)=>run('update',id,patch).then(show).catch(err);
+const save=(id,patch)=>opt(()=>Object.assign(all.find(p=>p.id===id),patch),run('update',id,patch));
 
 // 1列⇔3列(対応ブラウザでは写真がなめらかに動く)
 const setCols=n=>{const f=()=>{$('list').classList.toggle('g3',n===3);$('list').querySelectorAll('.ph').forEach(i=>i.sizes=n===3?'34vw':'100vw'); // 3列のときは小さい写真で足りる
@@ -268,7 +274,7 @@ $('list').addEventListener('click',e=>{
   if(a==='edit'){editing=id;render()}
   if(a==='cancel'){editing='';render()}
   if(a==='save'){const patch={};box.querySelectorAll('[data-k]').forEach(i=>{const v=i.tagName==='INPUT'?i.value:[...i.querySelectorAll('.on')].map(b=>b.dataset.o).join('|');if(v!==String(p[i.dataset.k]??''))patch[i.dataset.k]=v});editing='';save(id,patch)}
-  if(a==='del')sheet(`「${p.name}」を削除する？`,{text:'元に戻せません',ok:'削除',danger:true}).then(v=>{if(v){editing='';run('remove',id).then(show).catch(err)}});
+  if(a==='del')sheet(`「${p.name}」を削除する？`,{text:'元に戻せません',ok:'削除',danger:true}).then(v=>{if(v){editing='';opt(()=>all=all.filter(x=>x.id!==id),run('remove',id))}});
 });
 
 $('stories').addEventListener('click',e=>{const b=e.target.closest('.st');if(b){genre=b.dataset.g;render()}});
