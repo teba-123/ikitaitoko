@@ -27,7 +27,8 @@ h1{margin:0;flex:1;font-size:23px;font-weight:800;letter-spacing:-.5px;backgroun
 .st.on i{background:var(--grad)}.st.on{color:#fff}
 .st b{display:flex;align-items:center;justify-content:center;width:100%;height:100%;border-radius:50%;border:2px solid #16161f;background:#22222e center/cover;font-size:18px;font-weight:700;color:var(--sub)}
 .st span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#v-map.on{position:fixed;inset:0}#map{height:100%}
+#v-map.on{position:fixed;inset:0}#msel{position:absolute;z-index:1000;right:12px;top:calc(185px + env(safe-area-inset-top));border-radius:999px;color:#fff;font:inherit;font-size:13px;font-weight:700;padding:9px 16px}
+.lbl{text-shadow:0 0 3px #000,0 0 3px #000,0 0 2px #000}.gm-style-iw button.pk{border:0;border-radius:999px;background:linear-gradient(90deg,#ff7eb3,#a78bfa);color:#fff;font:inherit;font-weight:700;padding:6px 14px;margin-top:6px}#map{height:100%}
 .view{display:none}.view.on{display:block}
 #v-list,#v-add{padding:calc(170px + env(safe-area-inset-top)) 0 100px}
 .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:4px 14px 10px}
@@ -79,7 +80,7 @@ nav svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;st
 <div id="trips"></div><div id="stories"></div></div>
 <div id="act" class="gl"></div>
 
-<section class="view on" id="v-map"><div id="map"></div></section>
+<section class="view on" id="v-map"><div id="map"></div><button id="msel" class="gl">選択</button></section>
 
 <section class="view" id="v-list">
 <div class="bar"><select id="grp"><option value="genre">ジャンル別</option><option value="area">エリア別</option><option value="near">近い順</option></select><button class="s" id="cols">▦ 3列</button><button class="s" id="sel">選択</button>
@@ -114,8 +115,8 @@ let all=[],status='todo',genre='',base=null,editing='',trips=[],trip='',pick=nul
 const COL=['#ffb020','#34d399','#60a5fa','#a78bfa','#f472b6','#22d3ee'],tg=p=>String(p.groups||'').split('|').filter(String),tc=n=>COL[trips.findIndex(t=>t.name===n)%COL.length];
 
 // Googleマップ(読み込まれたら initMap が呼ばれる)
-let map=null,info=null,pins=[],hereMark=null;
-const pin=c=>({url:'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="30" height="42" viewBox="0 0 30 42"><path d="M15 1.5C7.5 1.5 1.5 7.5 1.5 15c0 10 13.5 25.5 13.5 25.5S28.5 25 28.5 15C28.5 7.5 22.5 1.5 15 1.5z" fill="${c}" stroke="#fff" stroke-width="2"/><circle cx="15" cy="15" r="5.5" fill="#fff"/></svg>`),scaledSize:new google.maps.Size(30,42),anchor:new google.maps.Point(15,41)});
+let map=null,info=null,pins=[],hereMark=null,fitKey='';
+const pin=c=>({url:'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="30" height="42" viewBox="0 0 30 42"><path d="M15 1.5C7.5 1.5 1.5 7.5 1.5 15c0 10 13.5 25.5 13.5 25.5S28.5 25 28.5 15C28.5 7.5 22.5 1.5 15 1.5z" fill="${c}" stroke="#fff" stroke-width="2"/><circle cx="15" cy="15" r="5.5" fill="#fff"/></svg>`),scaledSize:new google.maps.Size(30,42),anchor:new google.maps.Point(15,41),labelOrigin:new google.maps.Point(15,52)});
 const dot=(c,s)=>({path:google.maps.SymbolPath.CIRCLE,scale:s,fillColor:c,fillOpacity:1,strokeColor:'#fff',strokeWeight:3});
 window.initMap=()=>{map=new google.maps.Map($('map'),{center:{lat:35.17,lng:136.9},zoom:11,mapTypeControl:false,streetViewControl:false,fullscreenControl:false,clickableIcons:false,gestureHandling:'greedy',zoomControl:false,colorScheme:'DARK'});info=new google.maps.InfoWindow();render()};
 
@@ -134,10 +135,14 @@ function render(){
   // 地図
   if(map){
     pins.forEach(m=>m.setMap(null));
-    pins=rows.filter(p=>p.lat).map(p=>{const m=new google.maps.Marker({map,position:{lat:+p.lat,lng:+p.lng},title:p.name,icon:pin(p.done?'#6b6b7b':tc(trip||tg(p)[0])||'#ff3b6b')});
-      m.addListener('click',()=>{info.setContent(`<b>${esc(p.name)}</b><br>${esc(p.genre)}・${esc(p.area)}${p.hours?'<br>'+esc(p.hours):''}<br><a href="${gmap(p)}" target="_blank">Googleマップで開く</a>${/^https:\/\//.test(p.url)?`<br><a href="${esc(p.url)}" target="_blank">元の投稿を見る</a>`:''}`);info.open({map,anchor:m})});return m});
-    if(pins.length>1){const b=new google.maps.LatLngBounds();pins.forEach(m=>b.extend(m.getPosition()));map.fitBounds(b,{top:190,bottom:110,left:30,right:30})}
-    else if(pins.length){map.setCenter(pins[0].getPosition());map.setZoom(15)}
+    // 選択中はピンの下に名前を出し、タップで選ぶ/外す(選んだピンは白)
+    const col=p=>pick?.has(p.id)?'#ffffff':p.done?'#6b6b7b':tc(trip||tg(p)[0])||'#ff3b6b';
+    pins=rows.filter(p=>p.lat).map(p=>{const m=new google.maps.Marker({map,position:{lat:+p.lat,lng:+p.lng},title:p.name,icon:pin(col(p)),label:pick?{text:p.name,color:'#fff',fontSize:'11px',className:'lbl'}:null});
+      m.addListener('click',()=>{if(pick){pick.has(p.id)?pick.delete(p.id):pick.add(p.id);m.setIcon(pin(col(p)));actBar();return}
+        info.setContent(`<button class="pk" data-pk="${esc(p.id)}">✓ 選択</button><br>`+`<b>${esc(p.name)}</b><br>${esc(p.genre)}・${esc(p.area)}${p.hours?'<br>'+esc(p.hours):''}<br><a href="${gmap(p)}" target="_blank">Googleマップで開く</a>${/^https:\/\//.test(p.url)?`<br><a href="${esc(p.url)}" target="_blank">元の投稿を見る</a>`:''}`);info.open({map,anchor:m})});return m});
+    const k=pins.map(m=>m.getTitle()).join(),fit=k!==fitKey;fitKey=k; // 選択の切り替えだけなら地図を動かさない
+    if(fit&&pins.length>1){const b=new google.maps.LatLngBounds();pins.forEach(m=>b.extend(m.getPosition()));map.fitBounds(b,{top:190,bottom:110,left:30,right:30})}
+    else if(fit&&pins.length){map.setCenter(pins[0].getPosition());map.setZoom(15)}
   }
   // リスト
   const by=$('grp').value;let html='';
@@ -171,8 +176,12 @@ const err=e=>alert(e.message);
 // 選択 → チェック → グループに追加など
 const act=h=>{$('act').innerHTML=h;$('act').classList.toggle('on',!!pick)};
 const actBar=()=>act(`<b>${pick.size}件えらんでいます</b><button class="p" data-x="add">グループに追加</button>${trip?`<button data-x="out">「${esc(trip)}」から外す</button>`:''}<button data-x="route">経路</button><button data-x="csv">Googleマップ用に書き出し</button><button data-x="end">やめる</button>`);
-const endPick=()=>{pick=null;act('');$('sel').textContent='選択';render()};
-$('sel').addEventListener('click',()=>{if(pick)return endPick();pick=new Set();$('sel').textContent='やめる';actBar();render()});
+const selTxt=()=>$('sel').textContent=$('msel').textContent=pick?'やめる':'選択';
+const endPick=()=>{pick=null;act('');selTxt();render()};
+const startPick=id=>{pick=pick||new Set();if(id)pick.add(id);info?.close();selTxt();actBar();render()};
+$('sel').addEventListener('click',()=>pick?endPick():startPick());
+$('msel').addEventListener('click',()=>pick?endPick():startPick());
+document.addEventListener('click',e=>{const b=e.target.closest('[data-pk]');if(b)startPick(b.dataset.pk)});
 $('act').addEventListener('click',e=>{
   const x=e.target.dataset.x,n=e.target.dataset.n,ids=[...(pick||[])];if(!x&&n==null)return;
   if(x==='end')return endPick();
