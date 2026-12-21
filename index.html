@@ -139,7 +139,7 @@ function render(){
     const col=p=>pick?.has(p.id)?'#ffffff':p.done?'#6b6b7b':tc(trip||tg(p)[0])||'#ff3b6b';
     pins=rows.filter(p=>p.lat).map(p=>{const m=new google.maps.Marker({map,position:{lat:+p.lat,lng:+p.lng},title:p.name,icon:pin(col(p)),label:pick?{text:p.name,color:'#fff',fontSize:'11px',className:'lbl'}:null});
       m.addListener('click',()=>{if(pick){pick.has(p.id)?pick.delete(p.id):pick.add(p.id);m.setIcon(pin(col(p)));actBar();return}
-        info.setContent(`<b>${esc(p.name)}</b><br>${esc(p.genre)}・${esc(p.area)}${p.hours?'<br>'+esc(p.hours):''}<br><a href="${gmap(p)}" target="_blank">Googleマップで開く</a>${/^https:\/\//.test(p.url)?`<br><a href="${esc(p.url)}" target="_blank">元の投稿を見る</a>`:''}<br><button class="pk" data-pk="${esc(p.id)}">✓ 選択</button>`);info.open({map,anchor:m})});return m});
+        info.setContent(`<b>${esc(p.name)}</b><br>${esc(p.genre)}・${esc(p.area)}${p.hours?'<br>'+esc(p.hours):''}<br><a href="${gmap(p)}" target="_blank">Googleマップで開く</a>${/^https:\/\//.test(p.url)?`<br><a href="${esc(p.url)}" target="_blank">元の投稿を見る</a>`:''}<br><button class="pk" data-pk="${esc(p.id)}">✓ 選択</button>`);map.panTo(m.getPosition());info.open({map,anchor:m})});return m}); // 真ん中に寄せて吹き出しが上の帯に隠れないように
     const k=pins.map(m=>m.getTitle()).join(),fit=k!==fitKey;fitKey=k; // 選択の切り替えだけなら地図を動かさない
     if(fit&&pins.length>1){const b=new google.maps.LatLngBounds();pins.forEach(m=>b.extend(m.getPosition()));map.fitBounds(b,{top:190,bottom:110,left:30,right:30})}
     else if(fit&&pins.length){map.setCenter(pins[0].getPosition());map.setZoom(15)}
