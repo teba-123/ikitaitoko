@@ -215,9 +215,10 @@ function card(p){
 const show=l=>{all=l;localStorage.list=JSON.stringify(l);render()};
 const showAll=r=>{trips=r.groups;localStorage.trips=JSON.stringify(trips);show(r.list)};
 const err=e=>say('エラー: '+e.message);
-// 先に画面を変えて保存は裏で。失敗したら元に戻す
-const opt=(change,req)=>{const back=[all,trips];all=structuredClone(all);trips=structuredClone(trips);change();render();
-  return req.then(r=>Array.isArray(r)?show(r):showAll(r)).catch(e=>{[all,trips]=back;render();say('保存できなかったので元に戻しました: '+e.message)})};
+// 先に画面を変えて保存は裏で。連続操作中は最後の返事だけ画面に使う。失敗したらサーバーの状態に戻す
+let busy=0;
+const opt=(change,req)=>{change();render();busy++;
+  return req.then(r=>{if(!--busy)Array.isArray(r)?show(r):showAll(r)},e=>{busy--;say('保存できなかったので元に戻しました: '+e.message);return run('boot').then(r=>busy||showAll(r))}).catch(err)};
 const setG=(ids,n,on,to)=>all.forEach(p=>{if(!ids||ids.includes(p.id)){const g=tg(p).filter(x=>x!==n);p.groups=(on?g.concat(to||n):g).join('|')}});
 
 // 選択 → チェック → グループに追加など
