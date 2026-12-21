@@ -119,7 +119,8 @@ const pin=c=>({url:'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://
 const dot=(c,s)=>({path:google.maps.SymbolPath.CIRCLE,scale:s,fillColor:c,fillOpacity:1,strokeColor:'#fff',strokeWeight:3});
 window.initMap=()=>{map=new google.maps.Map($('map'),{center:{lat:35.17,lng:136.9},zoom:11,mapTypeControl:false,streetViewControl:false,fullscreenControl:false,clickableIcons:false,gestureHandling:'greedy',zoomControl:false,colorScheme:'DARK'});info=new google.maps.InfoWindow();render()};
 
-const km=p=>{if(!base||!p.lat)return null;const r=Math.PI/180,a=Math.sin((p.lat-base.lat)*r/2)**2+Math.cos(base.lat*r)*Math.cos(p.lat*r)*Math.sin((p.lng-base.lng)*r/2)**2;return 12742*Math.asin(Math.sqrt(a))};
+const dist=(b,p)=>{const r=Math.PI/180,a=Math.sin((p.lat-b.lat)*r/2)**2+Math.cos(b.lat*r)*Math.cos(p.lat*r)*Math.sin((p.lng-b.lng)*r/2)**2;return 12742*Math.asin(Math.sqrt(a))};
+const km=p=>base&&p.lat?dist(base,p):null;
 const shown=()=>all.filter(p=>(status==='all'||(status==='done')===!!p.done)&&(!genre||(p.genre||'その他')===genre)&&(!trip||tg(p).includes(trip)));
 
 function render(){
@@ -169,7 +170,7 @@ const err=e=>alert(e.message);
 
 // 選択 → チェック → グループに追加など
 const act=h=>{$('act').innerHTML=h;$('act').classList.toggle('on',!!pick)};
-const actBar=()=>act(`<b>${pick.size}件えらんでいます</b><button class="p" data-x="add">グループに追加</button>${trip?`<button data-x="out">「${esc(trip)}」から外す</button>`:''}<button data-x="csv">Googleマップ用に書き出し</button><button data-x="end">やめる</button>`);
+const actBar=()=>act(`<b>${pick.size}件えらんでいます</b><button class="p" data-x="add">グループに追加</button>${trip?`<button data-x="out">「${esc(trip)}」から外す</button>`:''}<button data-x="route">経路</button><button data-x="csv">Googleマップ用に書き出し</button><button data-x="end">やめる</button>`);
 const endPick=()=>{pick=null;act('');$('sel').textContent='選択';render()};
 $('sel').addEventListener('click',()=>{if(pick)return endPick();pick=new Set();$('sel').textContent='やめる';actBar();render()});
 $('act').addEventListener('click',e=>{
@@ -182,6 +183,11 @@ $('act').addEventListener('click',e=>{
     return run('saveGroup','',name,date).then(r=>run('setGroup',ids,name.replace(/\|/g,'').trim(),true)).then(r=>{showAll(r);endPick()}).catch(err)}
   if(n!=null)return run('setGroup',ids,n,true).then(r=>{showAll(r);endPick()}).catch(err);
   if(x==='out')return run('setGroup',ids,trip,false).then(r=>{showAll(r);endPick()}).catch(err);
+  if(x==='route'){ // 現在地から近い順に並べてGoogleマップのナビへ(リンクは10か所まで)
+    const ps=all.filter(p=>pick.has(p.id)&&p.lat);if(!ps.length)return alert('地図の位置がある場所を選んでね');if(ps.length>10)return alert('10か所までにしてね');
+    const go=c=>{const o=[];while(ps.length){ps.sort((a,b)=>dist(c,a)-dist(c,b));o.push(c=ps.shift())}
+      const q=p=>p.name+' '+(p.address||p.area),last=o.pop();location.href='https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(q(last))+(o.length?'&waypoints='+encodeURIComponent(o.map(q).join('|')):'')};
+    return navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>go({lat:p.coords.latitude,lng:p.coords.longitude}),()=>go(ps[0]),{timeout:8000}):go(ps[0])}
   if(x==='csv'){act('<b>書き出しています…</b>');run('exportCsv',ids,trip).then(u=>act(`<b>Googleドライブに保存しました。マイマップで「新しい地図を作成」→「インポート」→ドライブからこのファイルを選ぶと、まとめてピンが立ちます(パソコンがおすすめ)</b><a href="${esc(u)}" target="_blank">ファイル</a><a href="https://www.google.com/maps/d/" target="_blank">マイマップを開く</a><button data-x="end">閉じる</button>`)).catch(e=>{actBar();err(e)})}
 });
 $('trips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
