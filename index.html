@@ -297,11 +297,10 @@ $('send').addEventListener('click',async()=>{
 // Googleマップのキーもデータ側から受け取って読み込む(キーをサイトに書かないため)
 // 2回目からは覚えたキーですぐ地図を読み込む(データの返事を待たない)
 const loadMap=k=>document.head.append(Object.assign(document.createElement('script'),{async:true,src:'https://maps.googleapis.com/maps/api/js?key='+encodeURIComponent(k)+'&callback=initMap&language=ja&region=JP&loading=async'}));
-if(localStorage.mk)loadMap(localStorage.mk);else run('mapsKey').then(k=>{localStorage.mk=k;loadMap(k)});
-// 前回のデータをすぐ出してから最新を読む
+if(localStorage.mk)loadMap(localStorage.mk);
+// 前回のデータをすぐ出してから、最新(場所・旅行・初回は地図キーも)を1回で読む
 if(localStorage.list){all=JSON.parse(localStorage.list);trips=JSON.parse(localStorage.trips||'[]');render()}
-run('groups').then(g=>{trips=g;localStorage.trips=JSON.stringify(g);render()}).catch(()=>{});
-run('list').then(show).catch(e=>$('list').innerHTML='<p class="empty">読み込めませんでした: '+esc(e.message)+'</p>');
+run('boot').then(r=>{if(!localStorage.mk&&r.mk){localStorage.mk=r.mk;loadMap(r.mk)}showAll(r)}).catch(e=>$('list').innerHTML='<p class="empty">読み込めませんでした: '+esc(e.message)+'</p>');
 }
 </script>
 </body>
