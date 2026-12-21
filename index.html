@@ -144,6 +144,10 @@ let map=null,info=null,pins=[],hereMark=null,fitKey='';
 // l = 浮かせる高さ(選んだピンは「ぴょこん」と浮いて、元の位置に影が残る)
 const pin=(c,l=0)=>({url:'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="30" height="58" viewBox="0 0 30 58">${l?`<ellipse cx="15" cy="55" rx="6" ry="2.5" fill="${c}" opacity=".75" stroke="#fff" stroke-width="1"/>`:''}<path transform="translate(0 ${15-l})" d="M15 1.5C7.5 1.5 1.5 7.5 1.5 15c0 10 13.5 25.5 13.5 25.5S28.5 25 28.5 15C28.5 7.5 22.5 1.5 15 1.5z" fill="${c}" stroke="#fff" stroke-width="2"/><circle cx="15" cy="${30-l}" r="5.5" fill="#fff"/></svg>`),scaledSize:new google.maps.Size(30,58),anchor:new google.maps.Point(15,56),labelOrigin:new google.maps.Point(15,66)});
 const hop=(m,c,up)=>(up?[8,18,10,14,12]:[6,0]).forEach((l,i)=>setTimeout(()=>m.setIcon(pin(c,l)),i*55));
+// まとまったピンを押したら、1段ずつズームしていく(パッと切り替えない)
+const zoomTo=(b,c)=>{info?.close();map.panTo(c);const v=map.getBounds(),bs=b.toSpan(),vs=v.toSpan();
+  const to=Math.min(map.getZoom()+Math.max(1,Math.floor(Math.log2(Math.min(vs.lat()/(bs.lat()||1e-9),vs.lng()/(bs.lng()||1e-9))*.6))),17);
+  const step=()=>{if(map.getZoom()<to){map.setZoom(map.getZoom()+1);setTimeout(step,260)}else map.panTo(c)};setTimeout(step,300)};
 let cl=null;const clusterIcon=n=>({url:'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44"><circle cx="22" cy="22" r="19" fill="#ff3b6b" fill-opacity=".85" stroke="#fff" stroke-width="2.5"/><text x="22" y="27" text-anchor="middle" font-family="sans-serif" font-size="15" font-weight="700" fill="#fff">${n}</text></svg>`),scaledSize:new google.maps.Size(44,44),anchor:new google.maps.Point(22,22)});
 const dot=(c,s)=>({path:google.maps.SymbolPath.CIRCLE,scale:s,fillColor:c,fillOpacity:1,strokeColor:'#fff',strokeWeight:3});
 window.initMap=()=>{map=new google.maps.Map($('map'),{center:{lat:35.17,lng:136.9},zoom:11,mapTypeControl:false,streetViewControl:false,fullscreenControl:false,clickableIcons:false,gestureHandling:'greedy',zoomControl:false,colorScheme:'DARK'});info=new google.maps.InfoWindow();
@@ -172,7 +176,7 @@ function render(){
       m.addListener('click',()=>{if(pick){const on=!pick.has(p.id);on?pick.add(p.id):pick.delete(p.id);hop(m,col(p),on);actBar();return}
         info.setContent(`${p.photo?`<img class="iw-ph" src="${img(p.photo,300)}" alt="">`:''}<b>${esc(p.name)}</b><br>${esc(p.genre)}・${esc(p.area)}${p.hours?'<br>'+esc(p.hours):''}<br><a href="${gmap(p)}" target="_blank">Googleマップで開く</a>${/^https:\/\//.test(p.url)?`<br><a href="${esc(p.url)}" target="_blank">元の投稿を見る</a>`:''}<br><button class="pk" data-pk="${esc(p.id)}">✓ 選択</button>`);map.panTo(m.getPosition());map.panBy(0,p.photo?-200:-130);info.open({map,anchor:m})});return m}); // ピンを真ん中より下に寄せて、吹き出しが上の帯に隠れないように
     // 近いピンは数字の丸にまとめる(ズームするとほどける)。読み込めなければそのまま出す
-    if(!cl&&window.markerClusterer)cl=new markerClusterer.MarkerClusterer({map,renderer:{render:({count,position})=>new google.maps.Marker({position,icon:clusterIcon(count),zIndex:1e6})}});
+    if(!cl&&window.markerClusterer)cl=new markerClusterer.MarkerClusterer({map,onClusterClick:(e,c)=>zoomTo(c.bounds,c.position),renderer:{render:({count,position})=>new google.maps.Marker({position,icon:clusterIcon(count),zIndex:1e6})}});
     if(cl)cl.addMarkers(pins);else pins.forEach(m=>m.setMap(map));
     const k=pins.map(m=>m.getTitle()).join(),fit=k!==fitKey;fitKey=k; // 選択の切り替えだけなら地図を動かさない
     if(fit&&pins.length>1){const b=new google.maps.LatLngBounds();pins.forEach(m=>b.extend(m.getPosition()));map.fitBounds(b,{top:190,bottom:110,left:30,right:30})}
@@ -200,7 +204,7 @@ function card(p){
     <div style="display:flex;gap:8px"><button class="p" data-a="save">保存</button><button class="s" data-a="cancel">やめる</button><button class="s" data-a="del" style="margin-left:auto;color:#ed4956">削除</button></div></div></div>`;
   const post=/^https:\/\//.test(p.url)?`<a href="${esc(p.url)}" target="_blank">投稿</a>`:'';
   return `<div class="card ${p.done?'done':''} ${p.photo?'':'np'} ${pick?'pk':''} ${pick?.has(p.id)?'on':''} ${fresh.has(p.id)?'new':''}" data-id="${esc(p.id)}" style="view-transition-name:v${esc(p.id).replace(/\W/g,'_')}">
-  ${p.photo?`<img class="ph" loading="lazy" src="${img(p.photo)}" alt="">`:''}
+  ${p.photo?`<img class="ph" loading="lazy" src="${img(p.photo)}" srcset="${img(p.photo,400)} 400w, ${img(p.photo)} 600w" sizes="${$('list').classList.contains('g3')?'34vw':'100vw'}" alt="">`:''}
   <div class="ov"><b>${esc(p.name)}</b><small>${esc(p.genre)}・${esc(p.area)}${d!=null?'・'+d.toFixed(1)+'km':''}${tg(p).map(n=>` <span style="color:${tc(n)}">●${esc(n)}</span>`).join('')}</small>
   ${p.hours?`<p>🕒 ${esc(p.hours)}</p>`:''}${p.memo?`<p>${esc(p.memo)}</p>`:''}
   <div class="chips"><button data-a="done" class="${p.done?'on':''}">${p.done?'✓ 行った':'行った？'}</button><button data-a="gmap" class="${p.gsaved?'ok':''}">${p.gsaved?'Gマップ保存済み':'Googleマップに保存'}</button>${post}<button data-a="edit">編集</button></div></div></div>`;
@@ -245,7 +249,8 @@ $('trips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
 const save=(id,patch)=>run('update',id,patch).then(show).catch(err);
 
 // 1列⇔3列(対応ブラウザでは写真がなめらかに動く)
-const setCols=n=>{const f=()=>{$('list').classList.toggle('g3',n===3);[...$('cols').children].forEach(b=>b.classList.toggle('on',+b.dataset.c===n))};document.startViewTransition?document.startViewTransition(f):f()};
+const setCols=n=>{const f=()=>{$('list').classList.toggle('g3',n===3);$('list').querySelectorAll('.ph').forEach(i=>i.sizes=n===3?'34vw':'100vw'); // 3列のときは小さい写真で足りる
+  [...$('cols').children].forEach(b=>b.classList.toggle('on',+b.dataset.c===n))};document.startViewTransition?document.startViewTransition(f):f()};
 $('cols').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b)setCols(+b.dataset.c)});
 $('q').addEventListener('input',()=>{q=$('q').value.trim().toLowerCase();render()});
 $('list').addEventListener('click',e=>{
