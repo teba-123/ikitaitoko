@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>行きたいとこ</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b12">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="行きたいとこ">
+<link rel="preconnect" href="https://script.google.com"><link rel="preconnect" href="https://drive.google.com">
+<style>
+:root{--bg:#0b0b12;--ink:#f2f2f7;--sub:#8e8ea0;--line:rgba(255,255,255,.08);--glass:rgba(22,22,32,.62);--chip:rgba(255,255,255,.12);--grad:linear-gradient(90deg,#ff7eb3,#a78bfa,#60a5fa);--pink:#ff7eb3}
+*{box-sizing:border-box;min-width:0;scrollbar-width:none}*::-webkit-scrollbar{display:none}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;touch-action:pan-x pan-y;overflow-x:hidden}
+.gl{background:var(--glass);-webkit-backdrop-filter:blur(20px) saturate(1.4);backdrop-filter:blur(20px) saturate(1.4);border:1px solid var(--line)}
+#top{position:fixed;z-index:1000;top:calc(10px + env(safe-area-inset-top));left:10px;right:10px;border-radius:22px;padding:10px 12px 8px}
+.hd{display:flex;align-items:center;gap:10px}
+h1{margin:0;flex:1;font-size:23px;font-weight:800;letter-spacing:-.5px;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.seg{display:flex;background:rgba(255,255,255,.07);border-radius:999px;padding:3px}
+.seg button{border:0;background:none;padding:5px 11px;border-radius:999px;font:inherit;font-size:12px;color:var(--sub)}
+.seg button.on{background:rgba(255,255,255,.16);color:#fff}
+#stories{display:flex;gap:12px;overflow-x:auto;padding:10px 2px 2px}
+.st{flex:none;width:58px;text-align:center;font-size:11px;background:none;border:0;padding:0;font-family:inherit;color:var(--sub)}
+.st i{display:block;width:54px;height:54px;border-radius:50%;padding:2px;background:rgba(255,255,255,.15);margin:0 auto 3px}
+.st.on i{background:var(--grad)}.st.on{color:#fff}
+.st b{display:flex;align-items:center;justify-content:center;width:100%;height:100%;border-radius:50%;border:2px solid #16161f;background:#22222e center/cover;font-size:18px;font-weight:700;color:var(--sub)}
+.st span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#v-map.on{position:fixed;inset:0}#map{height:100%}
+.view{display:none}.view.on{display:block}
+#v-list,#v-add{padding:calc(170px + env(safe-area-inset-top)) 0 100px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:4px 14px 10px}
+.bar input{flex:1 1 150px}
+input,textarea,select{font:inherit;font-size:16px;padding:10px 13px;border:1px solid var(--line);border-radius:14px;background:#16161f;color:var(--ink);width:100%}
+.bar select{width:auto}
+button.p{border:0;border-radius:999px;background:var(--grad);color:#fff;font:inherit;font-weight:700;padding:11px 18px;min-height:42px}
+button.s{border:1px solid var(--line);border-radius:999px;background:#1c1c26;color:var(--ink);font:inherit;font-weight:600;padding:9px 14px;min-height:40px}
+.grp{padding:14px 18px 8px;font-size:13px;color:var(--sub);letter-spacing:.08em}
+.card{margin:0 14px 16px;border-radius:22px;overflow:hidden;position:relative;background:#16161f}
+.ph{width:100%;aspect-ratio:4/5;object-fit:cover;display:block;background:#16161f}
+.done .ph{filter:grayscale(1);opacity:.55}
+.ov{position:absolute;left:0;right:0;bottom:0;padding:70px 16px 14px;background:linear-gradient(transparent,rgba(0,0,0,.88))}
+.card.np .ov{position:static;padding-top:16px;background:none}
+.ov b{display:block;font-size:19px}.ov small{color:#c7c7d1;font-size:12px}
+.ov p{margin:4px 0 0;font-size:13px;color:#dcdce4}
+.chips{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.chips button,.chips a{border:0;font:inherit;font-size:12px;font-weight:600;color:#fff;text-decoration:none;padding:6px 11px;border-radius:999px;background:var(--chip);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.chips .on{background:var(--grad)}
+.chips .ok{background:rgba(110,231,160,.25)}
+#list.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;padding:0 3px}#list.g3 .grp{grid-column:1/-1}
+#list.g3 .card{margin:0;border-radius:6px}#list.g3 .ph{aspect-ratio:1}#list.g3 .ov{padding:24px 6px 5px}#list.g3 .ov b{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#list.g3 .ov :is(small,p,.chips){display:none}#list.g3 .np .ov{padding:10px 6px}
+.edit{display:grid;gap:8px;padding:14px}.edit label{color:var(--sub);font-size:12px}
+nav{position:fixed;z-index:1000;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:4px;padding:6px;border-radius:999px}
+nav button{display:flex;align-items:center;gap:6px;border:0;background:none;font:inherit;font-size:13px;font-weight:600;padding:10px 16px;border-radius:999px;color:var(--sub);white-space:nowrap}
+nav button span{display:none}nav button.on span{display:inline}
+nav button.on{background:linear-gradient(90deg,#ff7eb3,#a78bfa);color:#fff}
+nav svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+#add{padding:0 14px;display:grid;gap:12px}
+#msg{color:var(--sub);white-space:pre-wrap}
+.sub{color:var(--sub);font-size:13px}
+.empty{color:var(--sub);padding:30px 14px;text-align:center}
+.gm-style .gm-style-iw-c{background:#1c1c26!important;color:var(--ink);border-radius:16px!important}
+.gm-style .gm-style-iw-d{overflow:auto!important}.gm-style .gm-style-iw-tc::after{background:#1c1c26!important}
+.gm-style .gm-style-iw{font:14px/1.5 -apple-system,sans-serif}.gm-style-iw a{color:var(--pink);font-weight:600}
+.gm-style-iw button.gm-ui-hover-effect span{background:#aaa!important}
+</style>
+</head>
+<body>
+<div id="top" class="gl"><div class="hd"><h1>行きたいとこ</h1><div class="seg" id="st"><button data-v="todo" class="on">まだ</button><button data-v="done">行った</button><button data-v="all">ぜんぶ</button></div></div>
+<div id="stories"></div></div>
+
+<section class="view on" id="v-map"><div id="map"></div></section>
+
+<section class="view" id="v-list">
+<div class="bar"><select id="grp"><option value="genre">ジャンル別</option><option value="area">エリア別</option><option value="near">近い順</option></select><button class="s" id="cols">▦ 3列</button>
+<input id="addr" placeholder="住所や駅名から近い順"><button class="s" id="go">検索</button><button class="s" id="here">現在地</button></div>
+<div id="list"></div>
+</section>
+
+<section class="view" id="v-add">
+<div id="add">
+<p class="sub" style="margin:0">ふだんはインスタの共有ボタンから保存できます。ここからも追加できます。</p>
+<textarea id="t" rows="4" placeholder="投稿のリンクや本文を貼る"></textarea>
+<input id="f" type="file" accept="image/*">
+<button class="p" id="send">場所を割り出して保存</button>
+<div id="msg"></div>
+</div>
+</section>
+
+<nav class="gl"><button data-t="map" class="on"><svg viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg><span>地図</span></button><button data-t="list"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>リスト</span></button><button data-t="add"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>追加</span></button></nav>
+
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+// データはGoogle(Apps Script)にある。合言葉は最初に開いたURLの #k=… から覚える
+const API='https://script.google.com/macros/s/AKfycbw14OUcDxhKkHM4CFA6cpPHhpvthd-T5YqhihD0J2nYDA6CklywOc7ttyzTL_UMafH9/exec';
+const hk=location.hash.match(/k=(\w+)/);if(hk){localStorage.k=hk[1];history.replaceState(null,'',location.pathname)}
+if(!localStorage.k)localStorage.k=prompt('合言葉を入れてください')||'';
+const run=(fn,...args)=>fetch(API,{method:'POST',body:JSON.stringify({key:localStorage.k,fn,args})}).then(r=>r.json()).then(r=>{if(r.error){if(/合言葉/.test(r.error))delete localStorage.k;throw new Error(r.error)}return r.ok});
+const img=(id,w=600)=>id?'https://drive.google.com/thumbnail?id='+encodeURIComponent(id)+'&sz=w'+w:'';
+const gmap=p=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(p.name+' '+(p.address||p.area));
+let all=[],status='todo',genre='',base=null,editing='';
+
+// Googleマップ(読み込まれたら initMap が呼ばれる)
+let map=null,info=null,pins=[],hereMark=null;
+const pin=c=>({url:'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="30" height="42" viewBox="0 0 30 42"><path d="M15 1.5C7.5 1.5 1.5 7.5 1.5 15c0 10 13.5 25.5 13.5 25.5S28.5 25 28.5 15C28.5 7.5 22.5 1.5 15 1.5z" fill="${c}" stroke="#fff" stroke-width="2"/><circle cx="15" cy="15" r="5.5" fill="#fff"/></svg>`),scaledSize:new google.maps.Size(30,42),anchor:new google.maps.Point(15,41)});
+const dot=(c,s)=>({path:google.maps.SymbolPath.CIRCLE,scale:s,fillColor:c,fillOpacity:1,strokeColor:'#fff',strokeWeight:3});
+window.initMap=()=>{map=new google.maps.Map($('map'),{center:{lat:35.17,lng:136.9},zoom:11,mapTypeControl:false,streetViewControl:false,fullscreenControl:false,clickableIcons:false,gestureHandling:'greedy',zoomControl:false,colorScheme:'DARK'});info=new google.maps.InfoWindow();render()};
+
+const km=p=>{if(!base||!p.lat)return null;const r=Math.PI/180,a=Math.sin((p.lat-base.lat)*r/2)**2+Math.cos(base.lat*r)*Math.cos(p.lat*r)*Math.sin((p.lng-base.lng)*r/2)**2;return 12742*Math.asin(Math.sqrt(a))};
+const shown=()=>all.filter(p=>(status==='all'||(status==='done')===!!p.done)&&(!genre||p.genre===genre));
+
+function render(){
+  // ジャンルのストーリー
+  const gs=[...new Set(all.map(p=>p.genre||'その他'))];
+  $('stories').innerHTML=[['','すべて',all.find(p=>p.photo)],...gs.map(g=>[g,g,all.find(p=>p.genre===g&&p.photo)])].map(([v,l,p])=>
+    `<button class="st ${genre===v?'on':''}" data-g="${esc(v)}"><i><b style="${p?`background-image:url('${img(p.photo,120)}')`:''}">${p?'':esc(l[0])}</b></i><span>${esc(l)}</span></button>`).join('');
+  const rows=shown();
+  // 地図
+  if(map){
+    pins.forEach(m=>m.setMap(null));
+    pins=rows.filter(p=>p.lat).map(p=>{const m=new google.maps.Marker({map,position:{lat:+p.lat,lng:+p.lng},title:p.name,icon:pin(p.done?'#6b6b7b':'#ff3b6b')});
+      m.addListener('click',()=>{info.setContent(`<b>${esc(p.name)}</b><br>${esc(p.genre)}・${esc(p.area)}${p.hours?'<br>'+esc(p.hours):''}<br><a href="${gmap(p)}" target="_blank">Googleマップで開く</a>${/^https:\/\//.test(p.url)?`<br><a href="${esc(p.url)}" target="_blank">元の投稿を見る</a>`:''}`);info.open({map,anchor:m})});return m});
+    if(pins.length>1){const b=new google.maps.LatLngBounds();pins.forEach(m=>b.extend(m.getPosition()));map.fitBounds(b,{top:190,bottom:110,left:30,right:30})}
+    else if(pins.length){map.setCenter(pins[0].getPosition());map.setZoom(15)}
+  }
+  // リスト
+  const by=$('grp').value;let html='';
+  if(by==='near'){
+    if(!base)html='<p class="empty">住所を入れるか「現在地」を押すと、近い順に並びます</p>';
+    else html=rows.slice().sort((a,b)=>(km(a)??1e9)-(km(b)??1e9)).map(card).join('');
+  }else{
+    const g={};rows.forEach(p=>(g[p[by]||'その他']??=[]).push(p));
+    html=Object.keys(g).sort().map(k=>`<div class="grp">${esc(k)} <small>${g[k].length}件</small></div>`+g[k].map(card).join('')).join('');
+  }
+  $('list').innerHTML=html||'<p class="empty">まだありません。インスタの投稿を共有して追加しよう</p>';
+}
+
+function card(p){
+  const d=km(p);
+  if(editing===p.id)return `<div class="card"><div class="edit" data-id="${esc(p.id)}">
+    ${[['name','名前'],['genre','ジャンル'],['area','エリア'],['address','住所'],['hours','営業時間'],['memo','メモ']].map(([k,l])=>`<label>${l}<input data-k="${k}" value="${esc(p[k])}"></label>`).join('')}
+    <div style="display:flex;gap:8px"><button class="p" data-a="save">保存</button><button class="s" data-a="cancel">やめる</button><button class="s" data-a="del" style="margin-left:auto;color:#ed4956">削除</button></div></div></div>`;
+  const post=/^https:\/\//.test(p.url)?`<a href="${esc(p.url)}" target="_blank">投稿</a>`:'';
+  return `<div class="card ${p.done?'done':''} ${p.photo?'':'np'}" data-id="${esc(p.id)}">
+  ${p.photo?`<img class="ph" loading="lazy" src="${img(p.photo)}" alt="">`:''}
+  <div class="ov"><b>${esc(p.name)}</b><small>${esc(p.genre)}・${esc(p.area)}${d!=null?'・'+d.toFixed(1)+'km':''}</small>
+  ${p.hours?`<p>🕒 ${esc(p.hours)}</p>`:''}${p.memo?`<p>${esc(p.memo)}</p>`:''}
+  <div class="chips"><button data-a="done" class="${p.done?'on':''}">${p.done?'✓ 行った':'行った？'}</button><button data-a="gmap" class="${p.gsaved?'ok':''}">${p.gsaved?'Gマップ保存済み':'Googleマップに保存'}</button>${post}<button data-a="edit">編集</button></div></div></div>`;
+}
+
+const show=l=>{all=l;localStorage.list=JSON.stringify(l);render()};
+const save=(id,patch)=>run('update',id,patch).then(show).catch(e=>alert(e.message));
+
+$('cols').addEventListener('click',()=>$('cols').textContent=$('list').classList.toggle('g3')?'▤ 1列':'▦ 3列');
+$('list').addEventListener('click',e=>{
+  const c=e.target.closest('.card');
+  if($('list').classList.contains('g3')&&c){$('cols').click();c.scrollIntoView({block:'center'});return}
+  const a=e.target.dataset.a;if(!a)return;
+  const box=e.target.closest('[data-id]'),id=box.dataset.id,p=all.find(x=>x.id===id);
+  if(a==='done'){p.done=!p.done;render();save(id,{done:p.done})}
+  if(a==='gmap'){
+    if(!confirm(`「${p.name}」をGoogleマップで開きます。\n開いたら「保存」からリストを選んでください。`))return;
+    window.open(gmap(p),'_blank');
+    if(!p.gsaved&&confirm('Googleマップに保存しましたか？\n「OK」で保存済みにします')){p.gsaved=true;render();save(id,{gsaved:true})}
+  }
+  if(a==='edit'){editing=id;render()}
+  if(a==='cancel'){editing='';render()}
+  if(a==='save'){const patch={};box.querySelectorAll('[data-k]').forEach(i=>{if(i.value!==String(p[i.dataset.k]??''))patch[i.dataset.k]=i.value});editing='';save(id,patch)}
+  if(a==='del'&&confirm(`「${p.name}」を削除しますか？`)){editing='';run('remove',id).then(show)}
+});
+
+$('stories').addEventListener('click',e=>{const b=e.target.closest('.st');if(b){genre=b.dataset.g;render()}});
+$('st').addEventListener('click',e=>{const v=e.target.dataset.v;if(!v)return;status=v;[...$('st').children].forEach(b=>b.classList.toggle('on',b===e.target));render()});
+$('grp').addEventListener('change',render);
+document.querySelector('nav').addEventListener('click',e=>{const btn=e.target.closest('button'),t=btn&&btn.dataset.t;if(!t)return;
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b===btn));scrollTo(0,0);
+  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+t));
+  $('stories').style.display=t==='add'?'none':'';if(t==='map')render()});
+
+const setBase=b=>{base=b;$('grp').value='near';
+  if(map){hereMark?.setMap(null);hereMark=new google.maps.Marker({map,position:b,title:'ここから近い順',icon:dot('#60a5fa',7)})}render()};
+$('go').addEventListener('click',()=>{const q=$('addr').value.trim();if(!q)return;$('go').disabled=true;
+  run('geocode',q).then(g=>g?setBase(g):alert('場所が見つかりませんでした')).finally(()=>$('go').disabled=false)});
+$('here').addEventListener('click',()=>navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>setBase({lat:p.coords.latitude,lng:p.coords.longitude}),()=>alert('現在地を取得できませんでした。住所で探してください')):alert('この画面では現在地が使えません'));
+
+// 画像は縮めてbase64にして送る
+const shrink=f=>new Promise(ok=>{const i=new Image();i.onload=()=>{const s=Math.min(1,1280/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*s;c.height=i.height*s;c.getContext('2d').drawImage(i,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',.85).split(',')[1])};i.src=URL.createObjectURL(f)});
+$('send').addEventListener('click',async()=>{
+  const t=$('t').value.trim(),f=$('f').files[0];if(!t&&!f){$('msg').textContent='リンク・本文かスクショを入れてください';return}
+  $('send').disabled=true;$('msg').textContent='調べています…（10秒くらい）';
+  try{const r=await run('addFromApp',t,f?await shrink(f):'');show(r.list);$('msg').textContent=r.msg;$('t').value='';$('f').value=''}
+  catch(e){$('msg').textContent='エラー: '+e.message}
+  $('send').disabled=false;
+});
+
+// Googleマップのキーもデータ側から受け取って読み込む(キーをサイトに書かないため)
+run('mapsKey').then(k=>document.head.append(Object.assign(document.createElement('script'),{async:true,src:'https://maps.googleapis.com/maps/api/js?key='+encodeURIComponent(k)+'&callback=initMap&language=ja&region=JP&loading=async'})));
+// 前回のデータをすぐ出してから最新を読む
+if(localStorage.list){all=JSON.parse(localStorage.list);render()}
+run('list').then(show).catch(e=>$('list').innerHTML='<p class="empty">読み込めませんでした: '+esc(e.message)+'</p>');
+}
+</script>
+</body>
+</html>
