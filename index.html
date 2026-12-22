@@ -98,7 +98,7 @@ nav svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;st
 <section class="view on" id="v-map"><div id="map"></div><button id="msel" class="gl">選択</button><button id="mhere" class="gl" aria-label="現在地"><svg viewBox="0 0 24 24"><path d="M21 3 3 10.5l7.5 2.9L13.4 21z"/></svg></button></section>
 
 <section class="view" id="v-list">
-<div class="bar"><input id="q" type="search" placeholder="名前やメモで探す"><select id="grp"><option value="genre">ジャンル別</option><option value="area">エリア別</option><option value="near">近い順</option></select><div class="seg" id="cols"><button data-c="1" class="on" aria-label="1列"><svg viewBox="0 0 16 16"><rect x="2" y="2" width="12" height="12" rx="2"/></svg></button><button data-c="3" aria-label="3列"><svg viewBox="0 0 16 16"><rect x="1" y="1" width="4" height="4" rx="1"/><rect x="6" y="1" width="4" height="4" rx="1"/><rect x="11" y="1" width="4" height="4" rx="1"/><rect x="1" y="6" width="4" height="4" rx="1"/><rect x="6" y="6" width="4" height="4" rx="1"/><rect x="11" y="6" width="4" height="4" rx="1"/><rect x="1" y="11" width="4" height="4" rx="1"/><rect x="6" y="11" width="4" height="4" rx="1"/><rect x="11" y="11" width="4" height="4" rx="1"/></svg></button></div><button class="s" id="sel">選択</button>
+<div class="bar"><input id="q" type="search" placeholder="名前やメモで探す"><select id="grp"><option value="genre">ジャンル別</option><option value="area">エリア別</option><option value="near">近い順</option><option value="at">追加順</option></select><div class="seg" id="cols"><button data-c="1" class="on" aria-label="1列"><svg viewBox="0 0 16 16"><rect x="2" y="2" width="12" height="12" rx="2"/></svg></button><button data-c="3" aria-label="3列"><svg viewBox="0 0 16 16"><rect x="1" y="1" width="4" height="4" rx="1"/><rect x="6" y="1" width="4" height="4" rx="1"/><rect x="11" y="1" width="4" height="4" rx="1"/><rect x="1" y="6" width="4" height="4" rx="1"/><rect x="6" y="6" width="4" height="4" rx="1"/><rect x="11" y="6" width="4" height="4" rx="1"/><rect x="1" y="11" width="4" height="4" rx="1"/><rect x="6" y="11" width="4" height="4" rx="1"/><rect x="11" y="11" width="4" height="4" rx="1"/></svg></button></div><button class="s" id="sel">選択</button>
 <input id="addr" placeholder="住所や駅名から近い順"><button class="s" id="go">検索</button><button class="s" id="here">現在地</button></div>
 <div id="fails"></div>
 <div id="list"></div>
@@ -197,7 +197,8 @@ function render(){
   if(by==='near'){
     if(!base)html='<p class="empty">住所を入れるか「現在地」を押すと、近い順に並びます</p>';
     else html=rows.slice().sort((a,b)=>(km(a)??1e9)-(km(b)??1e9)).map(card).join('');
-  }else{
+  }else if(by==='at')html=rows.slice().sort((a,b)=>b.at-a.at).map(card).join(''); // 新しい順
+  else{
     const g={};rows.forEach(p=>(g[p[by]||'その他']??=[]).push(p));
     html=Object.keys(g).sort().map(k=>`<div class="grp">${esc(k)} <small>${g[k].length}件</small></div>`+g[k].map(card).join('')).join('');
   }
