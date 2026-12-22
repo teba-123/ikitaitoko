@@ -100,6 +100,7 @@ nav svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;st
 <section class="view" id="v-list">
 <div class="bar"><input id="q" type="search" placeholder="名前やメモで探す"><select id="grp"><option value="genre">ジャンル別</option><option value="area">エリア別</option><option value="near">近い順</option></select><div class="seg" id="cols"><button data-c="1" class="on" aria-label="1列"><svg viewBox="0 0 16 16"><rect x="2" y="2" width="12" height="12" rx="2"/></svg></button><button data-c="3" aria-label="3列"><svg viewBox="0 0 16 16"><rect x="1" y="1" width="4" height="4" rx="1"/><rect x="6" y="1" width="4" height="4" rx="1"/><rect x="11" y="1" width="4" height="4" rx="1"/><rect x="1" y="6" width="4" height="4" rx="1"/><rect x="6" y="6" width="4" height="4" rx="1"/><rect x="11" y="6" width="4" height="4" rx="1"/><rect x="1" y="11" width="4" height="4" rx="1"/><rect x="6" y="11" width="4" height="4" rx="1"/><rect x="11" y="11" width="4" height="4" rx="1"/></svg></button></div><button class="s" id="sel">選択</button>
 <input id="addr" placeholder="住所や駅名から近い順"><button class="s" id="go">検索</button><button class="s" id="here">現在地</button></div>
+<div id="fails"></div>
 <div id="list"></div>
 </section>
 
@@ -220,7 +221,10 @@ function card(p){
 }
 
 const show=l=>{all=l;localStorage.list=JSON.stringify(l);render()};
-const showAll=r=>{trips=r.groups;localStorage.trips=JSON.stringify(trips);show(r.list)};
+// 裏で保存できなかった投稿
+const showFails=l=>$('fails').innerHTML=l.map(f=>`<div class="card np"><div class="ov"><b>読めませんでした</b><small>${new Date(f.at).toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'})}</small><p>${esc(f.msg)}</p><div class="chips">${/^https:\/\//.test(f.url)?`<a href="${esc(f.url)}" target="_blank">投稿</a>`:''}<button data-f="${esc(f.id)}">消す</button></div></div></div>`).join('');
+$('fails').addEventListener('click',e=>{const id=e.target.dataset.f;if(id)run('clearFail',id).then(showFails).catch(err)});
+const showAll=r=>{if(r.failed)showFails(r.failed);trips=r.groups;localStorage.trips=JSON.stringify(trips);show(r.list)};
 const err=e=>say('エラー: '+e.message);
 // 先に画面を変えて保存は裏で。連続操作中は最後の返事だけ画面に使う。失敗したらサーバーの状態に戻す
 let busy=0;
@@ -323,6 +327,9 @@ $('send').addEventListener('click',async()=>{
   catch(e){$('msg').textContent='エラー: '+e.message}
   $('send').disabled=false;$('prog').classList.remove('on');
 });
+
+// LINEのお知らせから戻ってきたときに、裏で保存された場所を出す
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!busy&&!editing&&!pick)run('boot').then(r=>busy||editing||pick||showAll(r)).catch(()=>{})});
 
 // Googleマップのキーもデータ側から受け取って読み込む(キーをサイトに書かないため)
 // 2回目からは覚えたキーですぐ地図を読み込む(データの返事を待たない)
