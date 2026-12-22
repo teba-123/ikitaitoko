@@ -145,7 +145,7 @@ let tt;const say=(m,a)=>{const t=$('toast');t.innerHTML=esc(m)+(a?`<button>${esc
 const COL=['#ffb020','#34d399','#60a5fa','#a78bfa','#f472b6','#22d3ee'],tg=p=>String(p.groups||'').split('|').filter(String),tc=n=>COL[trips.findIndex(t=>t.name===n)%COL.length];
 
 // Googleマップ(読み込まれたら initMap が呼ばれる)
-let map=null,info=null,pins=[],hereMark=null,fitKey='';
+let map=null,info=null,pins=[],hereMark=null,fitKey='',jump=false;
 // l = 浮かせる高さ(選んだピンは「ぴょこん」と浮いて、元の位置に影が残る)
 const ICON={カフェ:'☕',ご飯:'🍜',スイーツ:'🍰',バー:'🍸',観光:'🏯',買い物:'🛍️',自然:'🌲',宿:'🏨'};
 const pin=(c,l=0,g='')=>({url:'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="30" height="58" viewBox="0 0 30 58">${l?`<ellipse cx="15" cy="55" rx="6" ry="2.5" fill="${c}" opacity=".75" stroke="#fff" stroke-width="1"/>`:''}<path transform="translate(0 ${15-l})" d="M15 1.5C7.5 1.5 1.5 7.5 1.5 15c0 10 13.5 25.5 13.5 25.5S28.5 25 28.5 15C28.5 7.5 22.5 1.5 15 1.5z" fill="${c}" stroke="#fff" stroke-width="2"/><circle cx="15" cy="${30-l}" r="10" fill="#fff"/><text x="15" y="${34.5-l}" text-anchor="middle" font-size="12.5">${ICON[g]||'📍'}</text></svg>`),scaledSize:new google.maps.Size(36,69.6),anchor:new google.maps.Point(18,67),labelOrigin:new google.maps.Point(18,78)});
@@ -187,7 +187,7 @@ function render(){
     // 近いピンは数字の丸にまとめる(ズームするとほどける)。読み込めなければそのまま出す
     if(!cl&&window.markerClusterer)cl=new markerClusterer.MarkerClusterer({map,onClusterClick:(e,c)=>zoomTo(c.bounds,c.position),renderer:{render:({count,position})=>new google.maps.Marker({position,icon:clusterIcon(count),zIndex:1e6})}});
     if(cl)cl.addMarkers(pins);else pins.forEach(m=>m.setMap(map));
-    const k=pins.map(m=>m.getTitle()).join(),vis=$('v-map').classList.contains('on'),fit=vis&&k!==fitKey;if(vis)fitKey=k; // 選択の切り替えだけなら地図を動かさない。隠れている地図は大きさ0なので、見えたときに合わせる
+    const k=pins.map(m=>m.getTitle()).join(),vis=$('v-map').classList.contains('on'),fit=vis&&k!==fitKey&&!jump;if(vis)fitKey=k; // 選択の切り替えだけなら地図を動かさない。隠れている地図は大きさ0なので、見えたときに合わせる
     if(fit&&pins.length>1){const b=new google.maps.LatLngBounds();pins.forEach(m=>b.extend(m.getPosition()));map.fitBounds(b,{top:190,bottom:110,left:30,right:30})}
     else if(fit&&pins.length){map.setCenter(pins[0].getPosition());map.setZoom(15)}
   }
@@ -273,6 +273,15 @@ $('trips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
   trip=b.dataset.n;render()});
 const save=(id,patch)=>opt(()=>Object.assign(all.find(p=>p.id===id),patch),run('update',id,patch)).then(()=>{if(!busy&&['name','area','address'].some(k=>k in patch)&&all.find(p=>p.id===id)?.lat==='')say('地図の位置が見つかりませんでした。住所を詳しくしてみてね')});
 
+// リストの場所を押したら、地図のその場所へ飛んで吹き出しを出す
+const toMap=p=>{
+  if(!map)return say('地図を読み込んでいます。少し待ってね');
+  if(!p.lat)return say('地図の位置がまだない場所です。「編集」で住所を入れると出ます');
+  jump=true;document.querySelector('nav [data-t=map]').click();jump=false; // 全部のピンに合わせる動きは止める
+  map.setCenter({lat:+p.lat,lng:+p.lng});map.setZoom(17); // 17ならピンが数字の丸にまとまらない
+  let done=false;const open=()=>{if(done)return;done=true;const m=pins.find(m=>m.get('p').id===p.id);if(m&&$('v-map').classList.contains('on'))google.maps.event.trigger(m,'click')};
+  google.maps.event.addListenerOnce(map,'idle',()=>setTimeout(open,50));setTimeout(open,1500)}; // 地図がもともと同じ場所だと idle が来ない
+
 // 1列⇔3列(対応ブラウザでは写真がなめらかに動く)
 const setCols=n=>{const f=()=>{$('list').classList.toggle('g3',n===3);$('list').querySelectorAll('.ph').forEach(i=>i.sizes=n===3?'34vw':'100vw'); // 3列のときは小さい写真で足りる
   [...$('cols').children].forEach(b=>b.classList.toggle('on',+b.dataset.c===n))};document.startViewTransition?document.startViewTransition(f):f()};
@@ -287,7 +296,7 @@ $('list').addEventListener('click',e=>{
   if(pick&&c){if(e.target.closest('a'))return;e.preventDefault();pick.has(c.dataset.id)?pick.delete(c.dataset.id):pick.add(c.dataset.id);c.classList.toggle('on');actBar();return}
   if($('list').classList.contains('g3')&&c){setCols(1);setTimeout(()=>$('list').querySelector(`[data-id="${c.dataset.id}"]`)?.scrollIntoView({block:'center'}),350);return}
   const o=e.target.closest('[data-o]');if(o){if(!o.parentNode.dataset.m)[...o.parentNode.children].forEach(b=>b.classList.remove('on'));o.classList.toggle('on',o.parentNode.dataset.m?undefined:true);return}
-  const a=e.target.dataset.a;if(!a)return;
+  const a=e.target.dataset.a;if(!a){if(c&&!bin&&!e.target.closest('a,.edit,.chips'))toMap(all.find(x=>x.id===c.dataset.id));return}
   const box=e.target.closest('[data-id]'),id=box.dataset.id,p=all.find(x=>x.id===id);
   if(a==='done'){const v=!p.done;save(id,{done:v});say(v?`「${p.name}」を行ったにしました`:`「${p.name}」をまだにしました`,['取り消す',()=>save(id,{done:!v})])}
   if(a==='gmap'){
@@ -331,6 +340,11 @@ $('send').addEventListener('click',async()=>{
 
 // LINEのお知らせから戻ってきたときに、裏で保存された場所を出す
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!busy&&!editing&&!pick)run('boot').then(r=>busy||editing||pick||showAll(r)).catch(()=>{})});
+
+// iPhoneのホーム画面から開くと古い画面が残り続けるので、新しい画面が公開されていたら読み直す(同じ版では1回だけ)
+const renew=()=>fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(r=>{const v=r.headers.get('last-modified');
+  if(v&&Date.parse(v)>Date.parse(document.lastModified)&&sessionStorage.renew!==v&&!busy&&!editing&&!pick&&!$('send').disabled&&!$('t').value&&!$('f').value&&!$('sheet').classList.contains('on')){sessionStorage.renew=v;location.reload()}}).catch(()=>{});
+renew();document.addEventListener('visibilitychange',()=>document.hidden||renew());
 
 // Googleマップのキーもデータ側から受け取って読み込む(キーをサイトに書かないため)
 // 2回目からは覚えたキーですぐ地図を読み込む(データの返事を待たない)
