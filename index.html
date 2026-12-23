@@ -259,7 +259,10 @@ $('act').addEventListener('click',e=>{
   if(x==='route'){ // 現在地から近い順に並べてGoogleマップのナビへ(リンクは10か所まで)
     const ps=all.filter(p=>pick.has(p.id)&&p.lat);if(!ps.length)return say('地図の位置がある場所を選んでね');if(ps.length>10)return say('10か所までにしてね');
     const go=c=>{const o=[];while(ps.length){ps.sort((a,b)=>dist(c,a)-dist(c,b));o.push(c=ps.shift())}
-      const q=p=>p.name+' '+(p.address||p.area),last=o.pop();location.href='https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(q(last))+(o.length?'&waypoints='+encodeURIComponent(o.map(q).join('|')):'')};
+      const q=p=>p.name+' '+(p.address||p.area),last=o.pop(),u='https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(q(last))+(o.length?'&waypoints='+encodeURIComponent(o.map(q).join('|')):'');
+      if(!/iPhone|iPad|iPod/.test(navigator.userAgent))return location.href=u;
+      act(`<b>Googleマップのアプリを開いています</b><a href="${esc(u)}" target="_blank">開かないときはこちら</a><button data-x="back">戻る</button>`); // アプリが入っていない人用
+      location.href=u.replace('https:','comgooglemapsurl:')}; // ホーム画面のアプリから https で開くと、中のブラウザでWeb版になってしまう
     return navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>go({lat:p.coords.latitude,lng:p.coords.longitude}),()=>go(ps[0]),{timeout:8000}):go(ps[0])}
   if(x==='csv'){act('<b>書き出しています…</b>');run('exportCsv',ids,trip).then(u=>act(`<b>Googleドライブに保存しました。マイマップで「新しい地図を作成」→「インポート」→ドライブからこのファイルを選ぶと、まとめてピンが立ちます(パソコンがおすすめ)</b><a href="${esc(u)}" target="_blank">ファイル</a><a href="https://www.google.com/maps/d/" target="_blank">マイマップを開く</a><button data-x="end">閉じる</button>`)).catch(e=>{actBar();err(e)})}
 });
